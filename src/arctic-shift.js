@@ -1,7 +1,8 @@
 "use strict";
 
 (function () {
-  const MAX_CACHE_ENTRIES = 50;
+  const MAX_CACHE_ENTRIES = 20;
+  const CACHE_TTL_MS = 5 * 60 * 1000;
 
   const cache = new Map();
 
@@ -17,8 +18,9 @@
     if (!cache.has(key)) return undefined;
     const value = cache.get(key);
     cache.delete(key);
+    if (Date.now() >= value.expires) return undefined;
     cache.set(key, value);
-    return value;
+    return value.promise;
   }
 
   function cachePut(key, value) {
@@ -49,19 +51,19 @@
     const cached = cacheGet(key);
     if (cached) return cached;
     const promise = doFetch(path, params).catch((err) => {
-      if (cache.get(key) === promise) cache.delete(key);
+      if (cache.get(key)?.promise === promise) cache.delete(key);
       throw err;
     });
-    cachePut(key, promise);
+    cachePut(key, { promise, expires: Date.now() + CACHE_TTL_MS });
     return promise;
   }
 
   async function searchPostsByAuthor(author, { limit = 100, before } = {}) {
-    return call("/posts/search", { author, limit, sort: "desc", before });
+    return call("/posts/search", { author, limit, sort: "desc", before, fields: "id,subreddit,created_utc,score,title,selftext,url" });
   }
 
   async function searchCommentsByAuthor(author, { limit = 100, before } = {}) {
-    return call("/comments/search", { author, limit, sort: "desc", before });
+    return call("/comments/search", { author, limit, sort: "desc", before, fields: "id,subreddit,created_utc,score,body,link_id" });
   }
 
   // Arctic Shift's /ids endpoints expect bare base-36 ids (no t1_/t3_ prefix).

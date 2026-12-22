@@ -11,7 +11,8 @@
 
   function formatDate(epochSeconds) {
     if (!epochSeconds) return "";
-    return DATE_FMT.format(new Date(epochSeconds * 1000));
+    const date = new Date(epochSeconds * 1000);
+    return Number.isFinite(date.getTime()) ? DATE_FMT.format(date) : "";
   }
 
   function safeHref(href) {
@@ -43,7 +44,7 @@
   }
 
   // Allowlist inline markdown rendered via DOM APIs only — no innerHTML, no HTML parsing.
-  const INLINE_RE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)|(\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\))|(https?:\/\/[^\s<>"')\]]+)/g;
+  const INLINE_RE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\n]+\*)|(_[^_\n]+_)|(\[([^\[\]\n]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\))|(https?:\/\/[^\s<>"')\]]+)/g;
 
   function makeLink(href, text) {
     const safe = safeHref(href);

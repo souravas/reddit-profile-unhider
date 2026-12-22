@@ -1,34 +1,19 @@
-Ever land on a Reddit profile only to see "u/username likes to keep their posts hidden"? This extension fixes that instantly — and it's fully open source, with no tracking, no analytics, and no account required.
+Reddit Profile Unhider shows public archive copies of posts and comments when Reddit hides them on a profile. It also lets you check for a missing post or reply while reading a thread.
 
-Reddit Profile Unhider automatically reveals the posts and comments a user has chosen to hide on their profile. The moment you open a hidden profile, it fetches the user's public activity from a public Reddit archive and displays it right on the page. No buttons, no copy-pasting usernames into other sites, no extra tabs.
+On a profile
+When Reddit displays an English notice that posts or comments are hidden, the extension automatically sends the profile username to Arctic Shift, an independent public archive. Available results appear below the notice. Open a title or community name to visit the original discussion, or choose Load older to see another batch of up to 100 items.
 
-What it does
-• Detects when a Reddit profile is hidden and automatically loads the missing posts and comments
-• Shows results inline, directly below Reddit's "hidden" message
-• Reveals [deleted] and [removed] posts and comments inside threads — a "Reveal archived" button appears next to each one, click it to restore the original author and text in place
-• "Load older" buttons let you page back through a user's full archived history
-• Includes a toolbar popup so you can look up any username on demand
-• Works on new Reddit (reddit.com, sh.reddit.com) and old.reddit.com
-• Works seamlessly as you click between profiles (no page reload needed)
+In a thread
+Look for Reveal archived beside a deleted or removed item. Only when you click does the extension send that post or comment ID to Arctic Shift. If a copy exists, you can read it in place.
 
-Why install it
-• See what someone has actually posted before engaging with them
-• Read deleted or removed posts and comments that are still preserved in the public archive
-• Research users without leaving Reddit or signing up for third-party tools
-• Recover context on conversations where the OP later hid their profile or deleted their posts
-• Spot patterns from accounts that hide their history (useful for moderators and researchers)
+From the toolbar
+Enter a username, u/name, or a Reddit profile URL to open the profile in a new tab.
 
-Privacy first
-• No tracking, no analytics, no account required
-• No access to your cookies, history, tabs, or storage
-• Only contacts the public Reddit archive — and only when you open a hidden profile or click a "Reveal archived" button
+Works on www.reddit.com, sh.reddit.com and old.reddit.com. Old Reddit has no hidden-profile notice, so an empty profile listing also triggers a lookup.
 
-Limitations to know
-• Posts deleted within minutes of being created may not be archived
-• Loads 100 posts and 100 comments at a time; use "Load older" to page further back
-• On old Reddit there is no "hidden profile" notice, so the panel is offered on any empty profile
+Archive coverage varies. Copies may be missing, out of date, or already blank. Lookups require Arctic Shift to be online. The extension cannot access private accounts or content that was never publicly archived.
 
-Open source. Not affiliated with Reddit.
+Open source, with no ads, analytics or developer tracking. No separate account required. Independent of Reddit and Arctic Shift.
 
-Open source — review the code, file issues, or contribute:
+Source and support
 https://github.com/souravas/reddit-profile-unhider

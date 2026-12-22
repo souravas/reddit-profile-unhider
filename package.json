@@ -1,0 +1,17 @@
+{
+  "name": "reddit-profile-unhider",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "assets": "node store-assets/generate.mjs",
+    "package": "node scripts/package.mjs",
+    "check:archive": "node scripts/check-archive.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/fraunces": "5.3.2",
+    "fflate": "0.8.4",
+    "playwright": "1.66.1",
+    "sharp": "0.35.6"
+  }
+}

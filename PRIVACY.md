@@ -1,36 +1,27 @@
-# Privacy Policy — Reddit Profile Unhider
+# Reddit Profile Unhider privacy policy
 
-Reddit Profile Unhider does not collect, store, transmit, sell, or share any personal information about its users.
+Updated December 22, 2026
 
-## What the extension does
+Reddit Profile Unhider displays publicly archived Reddit content. The extension developer runs no collection server and receives no lookup history. The extension talks directly to Reddit and the independent Arctic Shift archive.
 
-- Runs only on `www.reddit.com`, `sh.reddit.com`, and `old.reddit.com` pages.
-- When a profile shows the "user has hidden their posts/comments" notice (or, on old Reddit, an empty profile listing), the extension sends the Reddit username visible in the URL to the public Arctic Shift archive (`https://arctic-shift.photon-reddit.com`) to retrieve that user's publicly archived posts and comments, and renders them inline in the page.
-- Inside a thread, when you click "Reveal archived" on a `[deleted]`/`[removed]` post or comment, the extension sends that post or comment's public ID to Arctic Shift to retrieve the archived copy. Nothing is sent until you click.
-- The toolbar popup accepts a Reddit username and opens `https://www.reddit.com/user/<name>/` in a new tab. The username is not transmitted anywhere by the popup itself.
+## What happens on Reddit
 
-## Data collection
+- The extension runs on www.reddit.com, sh.reddit.com and old.reddit.com. It checks the current page path and relevant page text and markup locally to find hidden profile notices or missing thread items.
+- On a hidden profile, the extension automatically sends the viewed username to [Arctic Shift](https://arctic-shift.photon-reddit.com/) over HTTPS. On old Reddit an empty profile listing can also trigger this lookup, even for a user with no activity.
+- In a thread, clicking **Reveal archived** sends the selected post or comment ID to Arctic Shift. Simply reading a thread does not request archived items.
+- Requests include query options such as the requested fields, page size, sort order and, for older results, a timestamp. The extension does not send the full page, browsing history, authentication details or cookies to Arctic Shift. A username or item ID can reveal which profile or discussion you are viewing. As with other web requests, the service can see network information such as your IP address.
+- The toolbar form extracts a username locally and opens the corresponding Reddit profile in a new tab. Reddit receives that visit as usual. A profile lookup can then occur as described above.
 
-- No personally identifiable information is collected.
-- No browsing history, page content, clicks, keystrokes, location, or credentials are collected, stored, or transmitted.
-- No analytics, tracking, advertising, or third-party SDKs are included.
-- No data is stored locally beyond an in-memory request cache for the current page, which is cleared when the tab is closed.
+## Use and retention
 
-## Third-party requests
+The extension uses the returned authors, text, dates, scores, links and community names to display the archive in the Reddit page. Like other page content, inserted results are visible to scripts on that page. Archive text is rendered locally. Following a link visits its destination.
 
-The extension makes HTTPS requests to `https://arctic-shift.photon-reddit.com` solely to fetch publicly archived Reddit content. Only the Reddit username being viewed, or the public ID of the post/comment being revealed (not any data about the extension's user), is included in the request. Arctic Shift's own data handling is governed by its operators.
+The extension uses a limited in-memory cache per page. In version 0.6.0 it holds up to 20 requests, reuses results for up to five minutes and drops expired entries on access or eviction. Displayed results can remain until the page changes. Closing the tab clears its in-memory data. The extension does not maintain a persistent history or save popup entries to extension storage. Browser history and the external services' own records are outside the extension's control.
 
-## Permissions
+There are no analytics, advertising, data sales or unrelated uses. Data is used only to provide the features above. The developer cannot delete records held by Reddit or Arctic Shift. Contact the relevant service about its records.
 
-- **Host permission** `https://arctic-shift.photon-reddit.com/*` — lets the extension's background script make the requests above.
-- **Content script matches** `https://www.reddit.com/*`, `https://sh.reddit.com/*`, and `https://old.reddit.com/*` — required so the extension can detect hidden/removed content and render results in the page.
+## Access and contact
 
-The extension does not request `tabs`, `storage`, `cookies`, `webRequest`, `identity`, or any other browser extension API permissions.
+The only additional host permission is for Arctic Shift. The extension requests no cookies, tabs, history or storage permissions. You can manage site access or disable the extension in Chrome.
 
-## Changes to this policy
-
-If the extension's data practices ever change, this document will be updated and the extension's Chrome Web Store listing will reflect the new disclosures.
-
-## Contact
-
-Questions or concerns: souravas007@gmail.com
+For questions, contact souravas007@gmail.com. Changes to these practices will be reflected here and in the store listing.

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Reddit Profile Unhider",
-  "version": "0.5.0",
-  "description": "See hidden, removed, or deleted Reddit posts & comments on any profile, automatically. Open source, no tracking.",
+  "version": "0.6.0",
+  "description": "View archived Reddit posts and comments on hidden profiles. Check removed or deleted items in threads with one click.",
   "host_permissions": [
     "https://arctic-shift.photon-reddit.com/*"
   ],
@@ -16,8 +16,16 @@
         "https://sh.reddit.com/*",
         "https://old.reddit.com/*"
       ],
-      "js": ["src/arctic-shift.js", "src/dom.js", "src/profile.js", "src/thread.js", "src/main.js"],
-      "css": ["src/styles.css"],
+      "js": [
+        "src/arctic-shift.js",
+        "src/dom.js",
+        "src/profile.js",
+        "src/thread.js",
+        "src/main.js"
+      ],
+      "css": [
+        "src/styles.css"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }
@@ -27,12 +35,14 @@
     "default_popup": "src/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   }

@@ -5,119 +5,83 @@
   const Arctic = window.RU_ArcticShift;
 
   const PANEL_ID = "ru-profile-panel";
-  const POSTS_REGEX = /likes? to keep (?:their|her|his) posts? hidden/i;
-  const COMMENTS_REGEX = /likes? to keep (?:their|her|his) comments? hidden/i;
+  const NOTICE = /likes? to keep (?:their|her|his) (posts?(?: and comments?)?|comments?) hidden/i;
   const WAIT_FOR_MESSAGE_MS = 10000;
   const STABILITY_MS = 350;
-  // Coalesce observer-driven rescans so a burst of mutations during page
-  // hydration triggers at most one full-document text walk per window, rather
-  // than re-walking the whole DOM on every mutation batch.
-  const SCAN_COALESCE_MS = 150;
-
-  // Aborts the in-flight waitForHiddenMessage when a newer navigation supersedes
-  // it, so stale observers don't keep walking the DOM in the background.
   let activeAbort = null;
 
   function parseProfileUsername() {
-    const m = location.pathname.match(/^\/(?:user|u)\/([^\/?#]+)/i);
-    return m ? m[1] : null;
+    // Profile-hosted threads and private tabs (saved, history, etc.) are
+    // not profile listings, even when they contain an empty result marker.
+    const match = location.pathname.match(/^\/(?:user|u)\/([\w-]{1,32})(?:\/(?:submitted|posts|comments|overview))?\/?$/i);
+    return match && !/^me$/i.test(match[1]) ? match[1] : null;
   }
 
-  function isReservedUser(name) {
-    if (!name) return true;
-    const lower = name.toLowerCase();
-    return lower === "me" || lower === "[deleted]";
-  }
-
-  // Single text-node walk that matches both messages at once and stops as soon
-  // as both are found, rather than traversing the document twice.
-  function scanHiddenState() {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let postsEl = null;
-    let commentsEl = null;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent;
-      // Both messages contain the literal word "hidden"; this cheap substring
-      // guard skips the two regex tests for the vast majority of text nodes.
-      if (!text || !text.includes("hidden")) continue;
-      if (!postsEl && POSTS_REGEX.test(text)) postsEl = node.parentElement;
-      if (!commentsEl && COMMENTS_REGEX.test(text)) commentsEl = node.parentElement;
-      if (postsEl && commentsEl) break;
-    }
-    return { postsEl, commentsEl };
-  }
-
-  function waitForHiddenMessage(signal) {
+  // Walk once at startup, then inspect only new or changed text. Keep the
+  // candidate nodes so the stability check can reject outgoing SPA content.
+  function waitForHiddenMessage(signal, username) {
     return new Promise((resolve) => {
-      let resolved = false;
-      let stabilityTimer = null;
-      let checkScheduled = null;
-      let pendingState = null;
-
-      const finalize = (state) => {
-        if (resolved) return;
-        resolved = true;
-        clearTimeout(stabilityTimer);
-        clearTimeout(checkScheduled);
-        clearTimeout(timeoutTimer);
-        observer.disconnect();
-        if (signal) signal.removeEventListener("abort", onAbort);
-        resolve(state);
-      };
-
-      const onAbort = () => finalize({ postsEl: null, commentsEl: null });
-
-      const check = () => {
-        if (resolved) return;
-        const state = scanHiddenState();
-        if (!state.postsEl && !state.commentsEl) return;
-
-        // Only restart the stability timer when the candidate elements change,
-        // so a settled message doesn't get reset by unrelated mutations.
-        if (
-          pendingState &&
-          pendingState.postsEl === state.postsEl &&
-          pendingState.commentsEl === state.commentsEl
-        ) {
+      const candidates = new Set();
+      let stabilityTimer;
+      function consider(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (NOTICE.test(node.data)) candidates.add(node);
           return;
         }
-
-        pendingState = state;
-        clearTimeout(stabilityTimer);
-        stabilityTimer = setTimeout(() => {
-          if (resolved) return;
-          const current = scanHiddenState();
-          const postsStable = current.postsEl === pendingState.postsEl
-            && (!current.postsEl || document.contains(current.postsEl));
-          const commentsStable = current.commentsEl === pendingState.commentsEl
-            && (!current.commentsEl || document.contains(current.commentsEl));
-          if (postsStable && commentsStable) finalize(current);
-        }, STABILITY_MS);
-      };
-
-      // The first mutation in a window schedules a single rescan; further
-      // mutations fold into it instead of each kicking off a fresh walk.
-      // setTimeout (not rAF) keeps this working in background tabs, where the
-      // profile may be opened before the user switches to it.
-      const scheduleCheck = () => {
-        if (checkScheduled || resolved) return;
-        checkScheduled = setTimeout(() => {
-          checkScheduled = null;
-          check();
-        }, SCAN_COALESCE_MS);
-      };
-
-      const observer = new MutationObserver(scheduleCheck);
-
-      if (signal) {
-        if (signal.aborted) { resolve({ postsEl: null, commentsEl: null }); return; }
-        signal.addEventListener("abort", onAbort);
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) consider(walker.currentNode);
       }
 
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-      check();
+      function state() {
+        let postsEl = null;
+        let commentsEl = null;
+        for (const node of candidates) {
+          const parent = node.parentElement;
+          const match = node.data.match(NOTICE);
+          if (!node.isConnected || !parent || !match) {
+            candidates.delete(node);
+            continue;
+          }
+          if (parent.closest("script,style,textarea,template,[hidden],.md,shreddit-post,shreddit-comment,.ru-panel")) continue;
+          const named = parent.textContent.match(/u\/([\w-]+)\s+likes? to keep/i);
+          if (named && named[1].toLowerCase() !== username.toLowerCase()) continue;
+          if (/post/i.test(match[1])) postsEl = parent;
+          if (/comment/i.test(match[1])) commentsEl = parent;
+        }
+        return { postsEl, commentsEl };
+      }
 
-      const timeoutTimer = setTimeout(() => finalize({ postsEl: null, commentsEl: null }), WAIT_FOR_MESSAGE_MS);
+      let pending = {};
+      function check() {
+        const next = state();
+        if (next.postsEl === pending.postsEl && next.commentsEl === pending.commentsEl) return;
+        pending = next;
+        clearTimeout(stabilityTimer);
+        if (next.postsEl || next.commentsEl) {
+          stabilityTimer = setTimeout(() => finish(state()), STABILITY_MS);
+        }
+      }
+
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === "characterData") consider(record.target);
+          for (const node of record.addedNodes) consider(node);
+        }
+        if (candidates.size) check();
+      });
+      function finish(result) {
+        clearTimeout(stabilityTimer);
+        clearTimeout(timeout);
+        observer.disconnect();
+        signal.removeEventListener("abort", cancel);
+        resolve(result);
+      }
+      const cancel = () => finish({});
+      const timeout = setTimeout(cancel, WAIT_FOR_MESSAGE_MS);
+      signal.addEventListener("abort", cancel);
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      consider(document.body);
+      check();
     });
   }
 
@@ -143,10 +107,6 @@
 
   function postLink(p) {
     if (!p) return "#";
-    if (p.permalink) {
-      const safe = safeHref(p.permalink);
-      if (safe) return safe;
-    }
     if (p.id) {
       return p.subreddit
         ? `https://www.reddit.com/r/${encodeURIComponent(p.subreddit)}/comments/${encodeURIComponent(p.id)}/`
@@ -157,10 +117,6 @@
 
   function commentLink(c) {
     if (!c) return "#";
-    if (c.permalink) {
-      const safe = safeHref(c.permalink);
-      if (safe) return safe;
-    }
     const linkId = (c.link_id || "").replace(/^t3_/, "");
     if (linkId && c.id && c.subreddit) {
       return `https://www.reddit.com/r/${encodeURIComponent(c.subreddit)}/comments/${encodeURIComponent(linkId)}/_/${encodeURIComponent(c.id)}/`;
@@ -188,7 +144,9 @@
       if (renderMarkdown(p.selftext, body)) li.append(body);
     }
     const extUrl = safeHref(p.url);
-    if (extUrl && extUrl !== permalink) {
+    const isSelfLink = extUrl && /^https?:\/\/(?:www\.|old\.|sh\.)?reddit\.com\//i.test(extUrl)
+      && new URL(extUrl).pathname.includes("/comments/" + p.id + "/");
+    if (extUrl && !isSelfLink && extUrl !== permalink) {
       li.append(el("a", { class: "ru-item__url", href: extUrl, target: "_blank", rel: "noopener noreferrer" }, extUrl));
     }
     return li;
@@ -196,14 +154,14 @@
 
   function renderCommentItem(c) {
     const subreddit = c.subreddit ? `r/${c.subreddit}` : "";
-    const meta = [subreddit, formatDate(c.created_utc), typeof c.score === "number" ? `${c.score} pts` : null].filter(Boolean).join(" · ");
+    const meta = [formatDate(c.created_utc), typeof c.score === "number" ? `${c.score} pts` : null].filter(Boolean).join(" · ");
     const li = el(
       "li",
       { class: "ru-item" },
       el(
         "div",
         { class: "ru-item__head" },
-        el("a", { class: "ru-item__title ru-item__title--muted", href: commentLink(c), target: "_blank", rel: "noopener noreferrer" }, "Comment in " + (subreddit || "thread")),
+        el("a", { class: "ru-item__title ru-item__title--muted", href: commentLink(c), target: "_blank", rel: "noopener noreferrer" }, subreddit || "View comment"),
         el("span", { class: "ru-item__meta" }, meta)
       )
     );
@@ -214,19 +172,19 @@
     return li;
   }
 
-  function buildPanel(username, hasPosts, hasComments) {
-    const sectionsLabel = [hasPosts ? "posts" : null, hasComments ? "comments" : null].filter(Boolean).join(" and ");
+  function buildPanel(username) {
     const panel = el(
       "section",
       { id: PANEL_ID, class: "ru-panel", "data-username": username },
       el(
         "header",
         { class: "ru-panel__header" },
-        el("span", { class: "ru-panel__badge" }, "Unhider"),
+        el("span", { class: "ru-panel__badge", "aria-hidden": "true" }),
         el(
           "div",
           { class: "ru-panel__title-wrap" },
-          el("h2", { class: "ru-panel__title" }, `Restoring hidden ${sectionsLabel} for u/${username}`)
+          el("h2", { class: "ru-panel__title" }, `Archive for u/${username}`),
+          el("p", { class: "ru-panel__sub" }, "Public copies from Arctic Shift")
         ),
         el(
           "button",
@@ -270,7 +228,7 @@
 
   async function fillSection(slot, username, kind) {
     const { noun, label, fetchPage, renderItem } = SECTIONS[kind];
-    slot.append(el("p", { class: "ru-slot--loading" }, `Loading ${noun} from archive…`));
+    slot.replaceChildren(el("p", { class: "ru-slot--loading", role: "status" }, `Loading ${noun} from archive…`));
 
     const seen = new Set();
     let total = 0;
@@ -278,6 +236,7 @@
 
     const appendBatch = (list, items) => {
       let added = 0;
+      const fragment = document.createDocumentFragment();
       for (const item of items) {
         if (item.id) {
           if (seen.has(item.id)) continue;
@@ -286,15 +245,17 @@
         if (typeof item.created_utc === "number" && item.created_utc < oldestUtc) {
           oldestUtc = item.created_utc;
         }
-        list.append(renderItem(item));
+        fragment.append(renderItem(item));
         added++;
       }
+      list.append(fragment);
       total += added;
       return added;
     };
 
     try {
       const first = await fetchPage(username, undefined);
+      if (!slot.isConnected) return;
       slot.replaceChildren();
       const heading = el("h3", { class: "ru-section-h" }, label);
       slot.append(heading);
@@ -315,14 +276,20 @@
 
       const moreBtn = el("button", { type: "button", class: "ru-load-more" }, `Load older ${noun}`);
       slot.append(moreBtn);
-      moreBtn.addEventListener("click", async () => {
+      moreBtn.addEventListener("click", async (event) => {
+        if (!event.isTrusted) return;
         slot.querySelectorAll(".ru-more-error").forEach((n) => n.remove());
         moreBtn.disabled = true;
         moreBtn.textContent = "Loading…";
         try {
           // before is exclusive; +1 re-includes items sharing the boundary
-          // second, and the id set drops the repeats — nothing gets skipped.
-          const batch = await fetchPage(username, Math.floor(oldestUtc) + 1);
+          // second. Advance past a full second of ties to avoid a stalled cursor.
+          const boundary = Math.floor(oldestUtc);
+          let batch = await fetchPage(username, boundary + 1);
+          if (batch.length >= PAGE_SIZE && batch.every(item => seen.has(item.id))) {
+            batch = await fetchPage(username, boundary);
+          }
+          if (!slot.isConnected) return;
           const added = appendBatch(list, batch);
           hasMore = batch.length >= PAGE_SIZE && added > 0;
           updateHeading();
@@ -345,15 +312,18 @@
     } catch (err) {
       slot.replaceChildren();
       slot.append(el("h3", { class: "ru-section-h" }, label));
-      slot.append(el("p", { class: "ru-empty ru-empty--error" }, `Couldn't load ${noun}: ` + (err.message || err)));
+      slot.append(
+        el("p", { class: "ru-empty ru-empty--error", role: "alert" }, err.message),
+        el("button", { type: "button", class: "ru-load-more", onclick: (event) => event.isTrusted && fillSection(slot, username, kind) }, "Retry")
+      );
     }
   }
 
-  async function insertPanel(username, postsEl, commentsEl) {
+  function insertPanel(username, postsEl, commentsEl) {
     const existing = document.getElementById(PANEL_ID);
     if (existing) return existing;
 
-    const panel = buildPanel(username, !!postsEl, !!commentsEl);
+    const panel = buildPanel(username);
     const body = panel.querySelector(".ru-panel__body");
 
     const postsSlot = postsEl ? el("div", { class: "ru-section" }) : null;
@@ -364,10 +334,8 @@
     const anchorEl = postsEl || commentsEl;
     findInsertionAnchor(anchorEl).insertAdjacentElement("afterend", panel);
 
-    await Promise.allSettled([
-      postsSlot ? fillSection(postsSlot, username, "posts") : Promise.resolve(),
-      commentsSlot ? fillSection(commentsSlot, username, "comments") : Promise.resolve(),
-    ]);
+    if (postsSlot) fillSection(postsSlot, username, "posts");
+    if (commentsSlot) fillSection(commentsSlot, username, "comments");
     return panel;
   }
 
@@ -410,14 +378,16 @@
 
     const username = parseProfileUsername();
     document.getElementById(PANEL_ID)?.remove();
-    if (!username || isReservedUser(username)) return;
+    if (!username) return;
 
     // old.reddit.com (or www served in legacy mode) has no "keeps their posts
     // hidden" notice — a hidden profile just renders the empty-listing marker.
     // The page is server-rendered and static, so one synchronous pass is enough.
     const oldRedditMarker = document.getElementById("noresults");
     if (oldRedditMarker) {
-      await insertPanel(username, oldRedditMarker, oldRedditMarker);
+      const onlyComments = /\/comments\/?$/i.test(location.pathname);
+      const onlyPosts = /\/(submitted|posts)\/?$/i.test(location.pathname);
+      insertPanel(username, !onlyComments && oldRedditMarker, !onlyPosts && oldRedditMarker);
       return;
     }
 
@@ -430,11 +400,11 @@
     // if a late content swap sweeps the panel away while we're still on the
     // same path, scan again and re-anchor it in the new content.
     for (let attempt = 0; attempt < MAX_PANEL_INSERTS; attempt++) {
-      const { postsEl, commentsEl } = await waitForHiddenMessage(signal);
+      const { postsEl, commentsEl } = await waitForHiddenMessage(signal, username);
       if (signal.aborted || location.pathname !== startPath) return;
       if (!postsEl && !commentsEl) return;
 
-      const panel = await insertPanel(username, postsEl, commentsEl);
+      const panel = insertPanel(username, postsEl, commentsEl);
       if (panel) await waitForPanelRemoval(panel, signal);
       if (signal.aborted || location.pathname !== startPath) return;
     }
