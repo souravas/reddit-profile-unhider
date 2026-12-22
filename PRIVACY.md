@@ -20,8 +20,6 @@ Reddit Profile Unhider does not collect, store, transmit, sell, or share any per
 
 The extension makes HTTPS requests to `https://arctic-shift.photon-reddit.com` solely to fetch publicly archived Reddit content. Only the Reddit username being viewed, or the public ID of the post/comment being revealed (not any data about the extension's user), is included in the request. Arctic Shift's own data handling is governed by its operators.
 
-On Firefox, this is declared in the extension's manifest as "browsing activity" under Mozilla's data collection categories, because the username or ID comes from the Reddit page you are viewing. It goes only to Arctic Shift, never to the developer.
-
 ## Permissions
 
 - **Host permission** `https://arctic-shift.photon-reddit.com/*` — lets the extension's background script make the requests above.
@@ -31,7 +29,7 @@ The extension does not request `tabs`, `storage`, `cookies`, `webRequest`, `iden
 
 ## Changes to this policy
 
-If the extension's data practices ever change, this document will be updated and the extension's Chrome Web Store and Firefox Add-ons listings will reflect the new disclosures.
+If the extension's data practices ever change, this document will be updated and the extension's Chrome Web Store listing will reflect the new disclosures.
 
 ## Contact
 

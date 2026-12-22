@@ -1,15 +1,6 @@
 "use strict";
 
-// Performs Arctic Shift requests on behalf of the content scripts. They can't
-// fetch the archive themselves in Firefox: MV3 content-script requests run
-// with the page's principal there, so Reddit's CSP (whose connect-src doesn't
-// list the archive) blocks them — and hands each blocked URL, username
-// included, to Reddit's page as a CSP violation. The background isn't subject
-// to the page's CSP, and the host permission covers the cross-origin request
-// in every browser.
-
-const extensionApi = globalThis.browser ?? globalThis.chrome;
-
+// The service worker uses the extension's host permission to query Arctic Shift.
 const API_BASE = "https://arctic-shift.photon-reddit.com/api";
 const REQUEST_TIMEOUT_MS = 20000;
 // The endpoints the content scripts use; nothing else is fetched on request.
@@ -41,9 +32,7 @@ async function doFetch(path, params) {
   return json && Array.isArray(json.data) ? json.data : [];
 }
 
-// Replies via sendResponse + `return true` rather than a returned promise:
-// that's the async form both Chrome and Firefox accept.
-extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || message.type !== "arctic-shift") return false;
   if (!ALLOWED_PATHS.has(message.path)) {
     sendResponse({ error: `Unsupported Arctic Shift path ${message.path}` });
@@ -53,5 +42,5 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (data) => sendResponse({ data }),
     (err) => sendResponse({ error: err && err.message ? err.message : String(err) })
   );
-  return true;
+  return true; // Keep the message channel open for the async response.
 });

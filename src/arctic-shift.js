@@ -1,7 +1,6 @@
 "use strict";
 
 (function () {
-  const extensionApi = globalThis.browser ?? globalThis.chrome;
   const MAX_CACHE_ENTRIES = 50;
 
   const cache = new Map();
@@ -30,27 +29,13 @@
     }
   }
 
-  // A message can reach Firefox's idle event page just as it's being torn
-  // down, failing with "Receiving end does not exist". The next message wakes
-  // a fresh background, so a failed send gets one retry. (Archive errors come
-  // back as reply.error and aren't retried.)
-  async function sendToBackground(message) {
-    try {
-      return await extensionApi.runtime.sendMessage(message);
-    } catch {
-      return extensionApi.runtime.sendMessage(message);
-    }
-  }
-
-  // The request itself runs in the background script; src/background.js
-  // explains why content scripts can't fetch the archive in Firefox.
   async function doFetch(path, params) {
     // Chrome keeps a tab's content scripts running after the extension is
     // updated or reloaded, but cuts them off from the new background.
-    if (!extensionApi.runtime?.id) {
+    if (!chrome.runtime?.id) {
       throw new Error("the extension was updated, reload the page");
     }
-    const reply = await sendToBackground({ type: "arctic-shift", path, params });
+    const reply = await chrome.runtime.sendMessage({ type: "arctic-shift", path, params });
     if (!reply) throw new Error("no response from the extension background");
     if (reply.error) throw new Error(reply.error);
     return reply.data;
